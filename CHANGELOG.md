@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0](https://github.com/graydonpleasants/geo-polygonize/compare/geo-polygonize-v1.3.0...geo-polygonize-v1.4.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **core:** snap whole source lines in GeosCompat pre-snap ([ecbd267](https://github.com/graydonpleasants/geo-polygonize/commit/ecbd267243f33af750a0c760dcd680bf613d5659))
+
 ## [1.3.0](https://github.com/graydonpleasants/geo-polygonize/compare/geo-polygonize-v1.2.0...geo-polygonize-v1.3.0) (2026-10-18)
 
 ### Supported correctness fixes
