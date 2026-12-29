@@ -125,8 +125,11 @@ Three differences from Shapely remain:
 - The final unchecked floating noding is iterative. After snapping, nearly coincident
   edges can leave a split unmade, which merges two faces, or add faces with
   near-zero area.
-- On large or nearly coincident linework, GEOS's union can merge nodes that are about
-  1e-12 of the coordinate magnitude apart. The reference vertices here keep them.
+- Sometimes rounded crossings leave noded segments that still cross or touch away from
+  their ends, mostly where edges nearly coincide. GEOS then merges vertices closer than
+  1e-12 of the largest coordinate, keeping the one that comes first in the input. The
+  reference vertices here follow the same rule, but a few merged crossings can still
+  differ by about that distance or come in a different order.
 - A fixed precision grid, which `cfb_robust_v1` enables, has no counterpart in the
   Shapely recipe.
 

@@ -128,7 +128,46 @@ def dense_scene(rng):
     return lines, rng.choice([0.05, 0.1, 0.2])
 
 
-FAMILIES = {"cad": cad_scene, "curve": curve_scene, "dense": dense_scene}
+def doubled_scene(rng):
+    """Blocks near 1e6 whose shared edges are drawn twice, at most a few 1e-9 apart.
+
+    Plain floating noding often fails here, and GEOS then merges near vertices.
+    """
+    origin = [rng.uniform(5e5, 1e6) for _ in range(2)]
+    angle, gap = rng.uniform(0, np.pi), 10 ** rng.uniform(-10, -8.5)
+    cos, sin = float(np.cos(angle)), float(np.sin(angle))
+
+    def place(x, y):
+        return origin[0] + cos * x - sin * y, origin[1] + sin * x + cos * y
+
+    def jitter():
+        return rng.uniform(-gap, gap)
+
+    lines = []
+    for _ in range(rng.randint(2, 5)):
+        x, y = rng.choice([0, 50, 100]), rng.choice([0, 40, 80])
+        ring = [(x, y), (x + 50, y), (x + 50, y + 40), (x, y + 40), (x, y)]
+        line = []
+        for (ax, ay), (bx, by) in zip(ring, ring[1:]):
+            line.append(place(ax + jitter(), ay + jitter()))
+            if rng.random() < 0.5:
+                t = rng.random()
+                line.append(place(ax + t * (bx - ax) + jitter(), ay + t * (by - ay) + jitter()))
+        lines.append(line + line[:1])
+    for _ in range(rng.randint(1, 4)):
+        count = rng.randint(2, 4)
+        lines.append([place(rng.uniform(-5, 155), rng.uniform(-5, 125)) for _ in range(count)])
+    return lines, 0.1
+
+
+FAMILIES = {
+    "cad": cad_scene,
+    "curve": curve_scene,
+    "dense": dense_scene,
+    "doubled": doubled_scene,
+}
+# Areas of faces near 1e6 are only repeatable to about 1e-5.
+MATCH_TOLERANCE = {"doubled": 1e-4}
 
 
 def match_count(family, scenes, snap_strategy="GeosCompat"):
@@ -137,7 +176,9 @@ def match_count(family, scenes, snap_strategy="GeosCompat"):
     for _ in range(scenes):
         lines, tolerance = FAMILIES[family](rng)
         matched += same_faces(
-            geos_faces(lines, tolerance), native_faces(lines, tolerance, snap_strategy)
+            geos_faces(lines, tolerance),
+            native_faces(lines, tolerance, snap_strategy),
+            MATCH_TOLERANCE.get(family, 1e-6),
         )
     return matched
 

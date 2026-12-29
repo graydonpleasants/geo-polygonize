@@ -20,6 +20,7 @@
 use crate::error::PolygonizeError;
 use crate::index::{IndexedEnvelope, RStarBackend};
 use crate::noding::snap::SnapNoder;
+use crate::noding::validate::ValidatingNoder;
 use crate::options::{ExecutionPolicy, ZPolicy};
 use crate::types::{Coord3D, Line3D, SourceChainKind, SourceLineString};
 use geo::Coord;
@@ -34,6 +35,8 @@ const NONE: usize = usize::MAX;
 const LINEAR_SCAN_LIMIT: usize = 64;
 /// Upper bound on the boxes used to query around one diagonal segment.
 const MAX_QUERY_BOXES: usize = 64;
+/// Merge distance, per unit of the largest coordinate, when plain noding is inexact.
+const MERGE_FRACTION: f64 = 1e-12;
 /// Upper bound on the crossings recomputed per segment at one shared node.
 const MAX_CROSSING_PARTNERS: usize = 16;
 
@@ -221,6 +224,9 @@ fn join_loose_segments(lines: &[Line3D], range: Range<usize>, out: &mut Vec<Rang
 /// nearly parallel lines. Its crossings can be off by a few ulps, so each is
 /// recomputed from its two input segments. That matches GEOS, whose crossings are
 /// correctly rounded; one ulp is enough to decide a tie later on.
+///
+/// Rounding can leave pieces that still cross or touch away from their ends. GEOS
+/// then merges nearly coincident vertices, so the list is folded the same way.
 fn reference_vertices(
     lines: &[Line3D],
     execution_policy: Option<&ExecutionPolicy>,
@@ -290,12 +296,84 @@ fn reference_vertices(
             .then(a[0].total_cmp(&b[0]))
             .then(a[1].total_cmp(&b[1]))
     });
+    let pieces = nodes
+        .windows(2)
+        .filter(|pair| pair[0].0 == pair[1].0 && key(pair[0].2) != key(pair[1].2))
+        .map(|pair| {
+            let coord = |p: Xy| Coord3D::new(p[0], p[1], 0.0);
+            Line3D::new(coord(pair[0].2), coord(pair[1].2), pair[0].0)
+        })
+        .collect::<Vec<_>>();
+    let validator = ValidatingNoder::new();
+    let validation = match execution_policy {
+        Some(policy) => validator.validate_with_execution_policy(&pieces, policy),
+        None => validator.validate(&pieces),
+    };
+    let fully_noded = match validation {
+        Ok(()) => true,
+        Err(PolygonizeError::NodingValidationFailure { .. }) => false,
+        Err(error) => return Err(error),
+    };
+
     let mut seen = HashSet::with_capacity(noded.len());
-    Ok(nodes
+    let mut vertices = nodes
         .into_iter()
         .map(|(_, _, p)| [p[0] + 0.0, p[1] + 0.0])
-        .filter(|&p| seen.insert(key(p)))
-        .collect())
+        .collect::<Vec<_>>();
+    if !fully_noded {
+        fold_near_vertices(lines, &mut vertices, execution_policy)?;
+    }
+    vertices.retain(|&p| seen.insert(key(p)));
+    Ok(vertices)
+}
+
+/// Replace every vertex by the first one kept within the merge distance.
+///
+/// Input vertices are kept first, in input order, so crossings yield to them.
+fn fold_near_vertices(
+    lines: &[Line3D],
+    vertices: &mut [Xy],
+    execution_policy: Option<&ExecutionPolicy>,
+) -> crate::Result<()> {
+    let input = || {
+        lines
+            .iter()
+            .filter(|line| is_finite(line))
+            .flat_map(|line| [xy(line.start), xy(line.end)])
+    };
+    let largest = input().flatten().fold(0.0, |max: f64, v| max.max(v.abs()));
+    let reach = largest * MERGE_FRACTION;
+    if reach == 0.0 {
+        return Ok(());
+    }
+    let mut kept = HashMap::<[i64; 2], SmallVec<[Xy; 1]>>::new();
+    let mut fold = |p: Xy| {
+        // Cells are `reach` wide, so anything closer is in an adjacent one.
+        let cell = p.map(|v| (v / reach).floor() as i64);
+        for x in cell[0] - 1..=cell[0] + 1 {
+            for y in cell[1] - 1..=cell[1] + 1 {
+                let near = kept
+                    .get(&[x, y])
+                    .and_then(|cell| cell.iter().find(|&&q| distance(p, q) < reach));
+                if let Some(&q) = near {
+                    return q;
+                }
+            }
+        }
+        kept.entry(cell).or_default().push(p);
+        p
+    };
+    for (index, p) in input().enumerate() {
+        poll(execution_policy, index)?;
+        fold([p[0] + 0.0, p[1] + 0.0]);
+    }
+    for (index, p) in vertices.iter_mut().enumerate() {
+        poll(execution_policy, index)?;
+        if p.iter().all(|v| v.is_finite()) {
+            *p = fold(*p);
+        }
+    }
+    Ok(())
 }
 
 fn poll(execution_policy: Option<&ExecutionPolicy>, work: usize) -> crate::Result<()> {
@@ -1008,6 +1086,49 @@ mod tests {
                 .iter()
                 .any(|line| accurate_crossing(line, &lines[i]) == Some(p))));
         }
+    }
+
+    #[test]
+    fn near_vertices_fold_only_when_plain_noding_is_inexact() {
+        let base = 1e6;
+        let near = |a: Xy, b: Xy| distance(a, b) < 1e-9;
+        // Two vertices 4.7e-10 apart that no other line disturbs.
+        let (first, second) = ([base, base], [base + 4.7e-10, base]);
+        let pair = [
+            vec![first, [base - 9.0, base + 1.0]],
+            vec![second, [base + 9.0, base + 2.0]],
+        ];
+        let references = |polylines: &[Vec<Xy>]| {
+            let (lines, _) = flatten(polylines);
+            reference_vertices(&lines, None).unwrap()
+        };
+        let kept = references(&pair);
+        assert!(kept.contains(&first) && kept.contains(&second));
+
+        // An edge digitised twice: the copy's extra vertex is one ulp off the edge, and
+        // the rounded crossings cannot separate the two.
+        let sliver = [
+            vec![[base + 50.0, base + 10.0], [base + 97.0, base + 43.0]],
+            vec![
+                [base + 50.0, base + 10.0],
+                [base + 61.3, base + 10.0 + 33.0 * 11.3 / 47.0],
+                [base + 80.1, base + 10.0 + 33.0 * 30.1 / 47.0],
+                [base + 97.0, base + 43.0],
+            ],
+            vec![
+                [base + 97.0, base + 43.0 + 1.2e-10],
+                [base + 72.7, base + 10.0 + 33.0 * 22.7 / 47.0],
+                [base + 50.0, base + 10.0 - 1.2e-10],
+            ],
+        ];
+        let kept = references(&[&pair[..], &sliver[..]].concat());
+        assert!(kept.contains(&first) && !kept.contains(&second));
+        for (i, &p) in kept.iter().enumerate() {
+            assert!(!kept[..i].iter().any(|&q| near(p, q)));
+        }
+        // The first vertex in the input wins, whatever line it belongs to.
+        let kept = references(&[&sliver[..], &[pair[1].clone(), pair[0].clone()]].concat());
+        assert!(kept.contains(&second) && !kept.contains(&first));
     }
 
     #[test]
