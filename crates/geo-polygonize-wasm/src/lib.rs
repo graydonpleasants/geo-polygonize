@@ -3,14 +3,15 @@ mod error;
 
 use arrow::compute::concat;
 use arrow_ipc::reader::StreamReader;
+use buffer::parse_buffer_line_strings;
 pub use buffer::parse_buffer_lines;
 use geo_polygonize_arrow::{polygonize_arrow, PolygonizerOptions};
 #[cfg(feature = "router-benchmarks")]
 use geo_polygonize_core::tiling::TiledPolygonizer;
 use geo_polygonize_core::trace::TraceLevelV1;
 use geo_polygonize_core::{
-    polygonize as polygonize_lines, Line3D, PolygonizeError, Polygonizer, PolygonizerResult,
-    TopologyFingerprintV1,
+    polygonize_grouped_lines_with_execution_policy, ExecutionPolicy, Line3D, PolygonizeError,
+    Polygonizer, PolygonizerResult, TopologyFingerprintV1,
 };
 use geoarrow::array::GeoArrowArray;
 use geojson::{GeoJson, Geometry, Value};
@@ -521,10 +522,17 @@ pub fn polygonize_with_options_buffer_js(
             )
         })?;
 
-    let lines = parse_buffer_lines(coords, offsets, stride, line_ids.as_deref())
-        .map_err(|error| to_js_error(error.name, error.message))?;
+    let (lines, segment_counts) =
+        parse_buffer_line_strings(coords, offsets, stride, line_ids.as_deref())
+            .map_err(|error| to_js_error(error.name, error.message))?;
 
-    polygonize_and_flatten(lines, options, stride, ResultProjection::Full)
+    polygonize_and_flatten(
+        lines,
+        &segment_counts,
+        options,
+        stride,
+        ResultProjection::Full,
+    )
 }
 
 #[wasm_bindgen(js_name = polygonizeGeometryWithOptionsBuffer)]
@@ -546,10 +554,17 @@ pub fn polygonize_geometry_with_options_buffer_js(
                 format!("Failed to parse options: {e}"),
             )
         })?;
-    let lines = parse_buffer_lines(coords, offsets, stride, line_ids.as_deref())
-        .map_err(|error| to_js_error(error.name, error.message))?;
+    let (lines, segment_counts) =
+        parse_buffer_line_strings(coords, offsets, stride, line_ids.as_deref())
+            .map_err(|error| to_js_error(error.name, error.message))?;
 
-    polygonize_and_flatten(lines, options, stride, ResultProjection::Geometry)
+    polygonize_and_flatten(
+        lines,
+        &segment_counts,
+        options,
+        stride,
+        ResultProjection::Geometry,
+    )
 }
 
 #[wasm_bindgen]
@@ -573,10 +588,17 @@ pub fn polygonize_buffers(
         },
         ..Default::default()
     };
-    let lines = parse_buffer_lines(coords, offsets, stride, line_ids.as_deref())
-        .map_err(|error| to_js_error(error.name, error.message))?;
+    let (lines, segment_counts) =
+        parse_buffer_line_strings(coords, offsets, stride, line_ids.as_deref())
+            .map_err(|error| to_js_error(error.name, error.message))?;
 
-    polygonize_and_flatten(lines, options, stride, ResultProjection::Full)
+    polygonize_and_flatten(
+        lines,
+        &segment_counts,
+        options,
+        stride,
+        ResultProjection::Full,
+    )
 }
 
 #[wasm_bindgen(js_name = polygonizeGeoArrowWithOptions)]
@@ -721,11 +743,18 @@ fn monotonic_now() -> f64 {
 
 fn polygonize_and_flatten(
     lines: Vec<Line3D>,
+    segment_counts: &[usize],
     options: geo_polygonize_core::PolygonizerOptions,
     stride: u8,
     projection: ResultProjection,
 ) -> Result<WasmPolygonResult, JsValue> {
-    let mut result = polygonize_lines(lines, &options).map_err(from_polygonizer_error)?;
+    let mut result = polygonize_grouped_lines_with_execution_policy(
+        lines,
+        segment_counts,
+        &options,
+        &ExecutionPolicy::default(),
+    )
+    .map_err(from_polygonizer_error)?;
     let report_started = monotonic_now();
     let topology_fingerprint = if projection == ResultProjection::Full {
         let fingerprint = TopologyFingerprintV1::try_from_result(&result, &options)

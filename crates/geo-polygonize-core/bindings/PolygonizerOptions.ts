@@ -35,9 +35,10 @@ precision_model: PrecisionModel,
 /**
  * Snap input segments to nearby vertices from exact-noded input linework before grid noding.
  *
- * A value of `0.0` disables pre-snap. This mirrors the CFB/Shapely
- * `snap(line, unary_union(all_lines), tolerance)` step closely enough to
- * close small CAD gaps before polygonization.
+ * A value of `0.0` disables pre-snap. With `SnapStrategy::GeosCompat`, whole source
+ * lines are snapped like Shapely `snap(line, unary_union(all_lines), tolerance)`, and
+ * the tolerance is exclusive. With `SnapStrategy::Grid`, each segment is snapped on
+ * its own, and the tolerance is inclusive.
  *
  * Default: `0.0`
  */

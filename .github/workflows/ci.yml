@@ -197,7 +197,8 @@ jobs:
             tests/test_adapter_conformance.py tests/test_python_lean_benchmark.py \
             tests/test_3d.py tests/test_dangles.py tests/test_lineage.py \
             tests/test_xyz_preservation.py tests/test_report_mismatches.py \
-            tests/test_cfb_fixtures.py tests/test_stable_api.py
+            tests/test_cfb_fixtures.py tests/test_stable_api.py \
+            tests/test_geos_pre_snap_parity.py
 
   release-tests:
     name: Release Tests

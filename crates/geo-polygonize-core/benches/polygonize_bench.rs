@@ -545,6 +545,9 @@ fn bench_pre_snap(c: &mut Criterion) {
     group.bench_function("2000_segments", |b| {
         b.iter(|| SnapNoder::pre_snap_to_reference_vertices(criterion::black_box(&lines), 0.5));
     });
+    group.bench_function("2000_segments_whole_line", |b| {
+        b.iter(|| SnapNoder::pre_snap_whole_lines(criterion::black_box(&lines), 0.5));
+    });
     group.finish();
 }
 

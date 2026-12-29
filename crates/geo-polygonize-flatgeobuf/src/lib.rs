@@ -2,7 +2,8 @@ use flatgeobuf::{
     FallibleStreamingIterator, FgbCrs, FgbReader, FgbWriter, FgbWriterOptions, GeometryType,
 };
 use geo_polygonize_core::{
-    polygonize, Coord3D, Line3D, Polygon3D, PolygonizeError, PolygonizerOptions,
+    polygonize_grouped_lines_with_execution_policy, Coord3D, ExecutionPolicy, Line3D, Polygon3D,
+    PolygonizeError, PolygonizerOptions,
 };
 use geo_traits::to_geo::ToGeoGeometry;
 use std::fs::File;
@@ -34,6 +35,7 @@ pub fn polygonize_flatgeobuf_file(
 
     let mut features = reader.select_all().map_err(invalid_geometry)?;
     let mut lines = Vec::new();
+    let mut segment_counts = Vec::new();
     let mut source_id = 0_u32;
     while let Some(feature) = features.next().map_err(invalid_geometry)? {
         let id = source_id;
@@ -49,10 +51,12 @@ pub fn polygonize_flatgeobuf_file(
             continue;
         };
         match geometry {
-            geo::Geometry::LineString(line) => add_line_string(&line, id, &mut lines)?,
+            geo::Geometry::LineString(line) => {
+                add_line_string(&line, id, &mut lines, &mut segment_counts)?
+            }
             geo::Geometry::MultiLineString(multi) => {
                 for line in &multi.0 {
-                    add_line_string(line, id, &mut lines)?;
+                    add_line_string(line, id, &mut lines, &mut segment_counts)?;
                 }
             }
             other => {
@@ -65,7 +69,12 @@ pub fn polygonize_flatgeobuf_file(
         }
     }
 
-    let result = polygonize(lines.iter().copied(), &options)?;
+    let result = polygonize_grouped_lines_with_execution_policy(
+        lines,
+        &segment_counts,
+        &options,
+        &ExecutionPolicy::default(),
+    )?;
     let writer_options = FgbWriterOptions {
         crs: FgbCrs {
             org: crs_org.as_deref(),
@@ -96,7 +105,9 @@ fn add_line_string(
     line: &geo::LineString,
     source_id: u32,
     lines: &mut Vec<Line3D>,
+    segment_counts: &mut Vec<usize>,
 ) -> Result<(), PolygonizeError> {
+    segment_counts.push(line.0.len().saturating_sub(1));
     for segment in line.lines() {
         if !segment.start.x.is_finite()
             || !segment.start.y.is_finite()

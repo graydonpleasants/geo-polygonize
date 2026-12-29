@@ -3,7 +3,7 @@ use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{DataType, Field};
 use geo_polygonize_arrow::{polygonize_arrow, PolygonizerOptions};
 use geo_polygonize_core::PolygonizeErrorKind;
-use geo_traits::{LineStringTrait, PolygonTrait};
+use geo_traits::{CoordTrait, LineStringTrait, PolygonTrait};
 use geoarrow::array::{GeoArrowArray, GeoArrowArrayAccessor, LineStringBuilder};
 use geoarrow::datatypes::{Crs, Dimension, Edges, LineStringType, Metadata};
 use std::sync::Arc;
@@ -156,4 +156,40 @@ fn polygonize_arrow_rejects_non_planar_edges() {
         .to_string();
 
     assert!(error.contains("supports planar edges only"));
+}
+
+#[test]
+fn geos_compat_pre_snap_uses_linestring_boundaries() {
+    // The second line starts where the first ends, so only offsets separate them.
+    // Shapely 2.1.2 / GEOS 3.13.1 returns the same area for these three lines.
+    let x = Float64Array::from(vec![0., 10., 10., 10., 0., 0., 9.95, 5.]);
+    let y = Float64Array::from(vec![0., 0., 0., 10., 10., 0., 0.06, 5.]);
+    let fields = ["x", "y"].map(|name| Arc::new(Field::new(name, DataType::Float64, false)));
+    let points = StructArray::try_new(
+        fields.to_vec().into(),
+        vec![Arc::new(x) as Arc<dyn Array>, Arc::new(y)],
+        None,
+    )
+    .unwrap();
+    let item = Arc::new(Field::new("item", points.data_type().clone(), false));
+    let offsets = OffsetBuffer::<i64>::from_lengths([2, 4, 2]);
+    let lines = LargeListArray::try_new(item, offsets, Arc::new(points), None).unwrap();
+    let field = Field::new("geometry", lines.data_type().clone(), true);
+    let options = PolygonizerOptions {
+        node_input: true,
+        pre_snap_tolerance: 0.1,
+        snap_strategy: geo_polygonize_core::SnapStrategy::GeosCompat,
+        ..Default::default()
+    };
+
+    let result = polygonize_arrow(&lines, &field, options).unwrap();
+    assert_eq!(result.len(), 1);
+    let polygon = result.value(0).unwrap();
+    let ring = polygon.exterior().unwrap();
+    let ring = ring.coords().map(|c| (c.x(), c.y())).collect::<Vec<_>>();
+    let twice: f64 = ring
+        .windows(2)
+        .map(|w| w[0].0 * w[1].1 - w[1].0 * w[0].1)
+        .sum();
+    assert!((twice.abs() / 2.0 - 99.45).abs() < 1e-9, "{ring:?}");
 }

@@ -221,7 +221,8 @@ are dissolved into one topology edge while every contributing nonzero
 `SnapStrategy::Grid` keeps topology and output coordinates on a configured
 fixed precision grid. The CFB profile uses `GeosCompat`: the grid establishes robust
 topology, then output nodes regain deterministic source XY coordinates to better
-match Shapely `snap` plus full-precision noding. It is not `set_precision`
+match Shapely `snap` plus full-precision noding. Its `pre_snap_tolerance` step
+snaps whole source lines as Shapely does. It is not `set_precision`
 emulation, and exact parity is not guaranteed for many-to-one snaps.
 
 For Shapely parity checks, compare report-mode outputs with the built-in

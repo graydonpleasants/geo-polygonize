@@ -4,10 +4,11 @@ use crate::index::{IndexedEnvelope, RStarBackend};
 use crate::noding::grid::{
     UniformGrid, UniformGridCandidateTrace, UniformGridCellTrace, UniformGridGlobalLineTrace,
 };
+use crate::noding::whole_line_snap::{snap_whole_lines, source_polylines};
 use crate::noding::{CandidateIntersectionTrace, CandidatePair, ExactCandidate};
 use crate::options::{ExecutionPolicy, SnapStrategy, ZPolicy};
 use crate::trace::{TraceCapture, TraceCaptureBudget};
-use crate::types::{Coord3D, Line3D};
+use crate::types::{Coord3D, Line3D, SourceLineString};
 use crate::utils::soa::SoALines;
 use geo::algorithm::line_intersection::{line_intersection, LineIntersection};
 use geo::Coord;
@@ -609,6 +610,47 @@ impl SnapNoder {
         execution_policy: &ExecutionPolicy,
     ) -> crate::Result<(Vec<Line3D>, usize)> {
         Self::pre_snap_impl(lines, tolerance, true, z_policy, Some(execution_policy))
+    }
+
+    /// Snap whole source polylines the way `SnapStrategy::GeosCompat` does.
+    ///
+    /// Consecutive segments that share a line ID and meet end-to-start form one polyline.
+    pub fn pre_snap_whole_lines(lines: &[Line3D], tolerance: f64) -> Vec<Line3D> {
+        snap_whole_lines(
+            lines,
+            &source_polylines(lines, &[]),
+            tolerance,
+            ZPolicy::InterpolateAlongEdge,
+            None,
+        )
+        .expect("unlimited pre-snap cannot fail")
+        .0
+    }
+
+    /// Run the pre-snap that belongs to `snap_strategy`.
+    pub(crate) fn pre_snap_with_strategy(
+        lines: &[Line3D],
+        source_line_strings: &[SourceLineString],
+        tolerance: f64,
+        snap_strategy: &SnapStrategy,
+        z_policy: ZPolicy,
+        execution_policy: &ExecutionPolicy,
+    ) -> crate::Result<(Vec<Line3D>, usize)> {
+        match snap_strategy {
+            SnapStrategy::Grid => Self::pre_snap_to_reference_vertices_with_stats(
+                lines,
+                tolerance,
+                z_policy,
+                execution_policy,
+            ),
+            SnapStrategy::GeosCompat => snap_whole_lines(
+                lines,
+                &source_polylines(lines, source_line_strings),
+                tolerance,
+                z_policy,
+                Some(execution_policy),
+            ),
+        }
     }
 
     fn pre_snap_impl(

@@ -62,19 +62,80 @@ ineligible for `CertifiedFixedPrecision`.
 
 ## Pre-snap and execution controls
 
-`pre_snap_tolerance` optionally moves endpoints to nearby reference vertices
-before noding and therefore requires `node_input = true`. It changes semantic
-geometry and should use a tolerance expressed in the same units as the input.
+`pre_snap_tolerance` optionally moves input linework onto nearby reference
+vertices before noding and therefore requires `node_input = true`. It changes
+semantic geometry and should use a tolerance expressed in the same units as the
+input. The reference vertices are the vertices of the floating-noded input.
+Pre-snap and the subsequent precision grid remain separate geometry-changing
+policies. `snap_strategy` selects how pre-snap works.
 
-Pre-snap builds its reference vertices from floating-noded input, selects the
-nearest different reference for each segment endpoint within the inclusive
-tolerance, and inserts nearby reference vertices into the moved segments.
-Reference insertion includes the finite segment's endpoint regions: a nearby
-reference just beyond a moved endpoint extends the segment through both points.
-This prevents endpoint relocation from discarding an in-tolerance gap connector.
-It is not a connected-cluster endpoint merger or an exact implementation of GEOS
-whole-LineString snapping. Pre-snap and the subsequent precision grid remain
-separate geometry-changing policies.
+### `Grid`: per-segment pre-snap
+
+Every segment is handled alone. Pre-snap selects the nearest different reference
+for each segment endpoint within the inclusive tolerance, and inserts nearby
+reference vertices into the moved segments. Reference insertion includes the
+finite segment's endpoint regions: a nearby reference just beyond a moved endpoint
+extends the segment through both points. This prevents endpoint relocation from
+discarding an in-tolerance gap connector. It is not a connected-cluster endpoint
+merger, and it does not match GEOS whole-LineString snapping.
+
+### `GeosCompat`: whole-line pre-snap
+
+Every source polyline is handled as a unit, to match Shapely/GEOS
+`snap(line, unary_union(all_lines), tolerance)`. The tolerance is exclusive: a
+vertex exactly at the tolerance does not snap. Each polyline gets two passes over
+the reference vertices, in order:
+
+1. The closest line vertex strictly within tolerance moves to the reference. If
+   the line already has a vertex exactly there, nothing moves. The first and last
+   vertices of a closed line stay equal.
+2. A reference that is not yet a line vertex is inserted once, into the closest
+   segment strictly within tolerance. If it projects past the end of that segment,
+   it replaces the end vertex, and the old vertex is re-inserted into the closer of
+   the two adjacent segments.
+
+**Reference order matters.** References are used in the order they are first met
+when walking the input lines from start to end, which is also the order of GEOS's
+own union. The result is deterministic for a given input, but reordering or
+reversing input lines can change which vertex wins when several are within
+tolerance, exactly as it does in GEOS.
+
+**Line boundaries matter.** They come from the input:
+
+| Entry point | What is snapped as one line |
+| --- | --- |
+| Python, Wasm buffers | each `offsets` entry (`line_ids` play no part) |
+| GeoArrow, GeoParquet, FlatGeobuf | each LineString or MultiLineString member |
+| Wasm GeoJSON, tiled geometries | each LineString, MultiLineString member or polygon ring |
+| Rust `polygonize_line_strings` | each line string |
+| Rust `Line3D` functions | consecutive segments with equal `line_id` that meet end-to-start; a run also ends where it closes a ring |
+
+Loose segments with distinct IDs, or in shuffled order, are therefore snapped as
+separate two-point lines. That is what GEOS does with the same two-point lines, but
+it differs from snapping the polyline they came from. Tiled calls snap each tile
+against the references that tile can see, so a line that extends beyond the halo
+can snap differently from an untiled call.
+
+Snapped points keep their line's source ID. Their Z comes from the closest input
+segment of that line under the selected Z policy, and a vertex shared by two
+segments of one line receives a single Z.
+
+Three differences from Shapely remain:
+
+- The final unchecked floating noding is iterative. After snapping, nearly coincident
+  edges can leave a split unmade, which merges two faces, or add faces with
+  near-zero area.
+- On large or nearly coincident linework, GEOS's union can merge nodes that are about
+  1e-12 of the coordinate magnitude apart. The reference vertices here keep them.
+- A fixed precision grid, which `cfb_robust_v1` enables, has no counterpart in the
+  Shapely recipe.
+
+When line vertices are closer together than the tolerance, a crossing or touching line
+can follow them one by one. GEOS does this too. Keep the tolerance below the vertex
+spacing to avoid it; the extra vertices also make pre-snap slower.
+
+`tests/test_geos_pre_snap_parity.py` measures the match rate on seeded
+synthetic linework.
 
 Execution budgets and cancellation are non-semantic controls. They can stop
 noding or validation with a structured resource/cancellation error, but raising

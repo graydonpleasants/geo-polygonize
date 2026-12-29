@@ -12,7 +12,7 @@ it does not insert intersections and uses deterministic output ordering. Callers
 must supply already-noded linework or select validation/noding explicitly.
 
 `PolygonizerOptions::cfb_robust_v1()` is the versioned CFB/CAD compatibility
-profile. It enables noding, a `0.1` fixed grid, `0.5` reference-vertex pre-snap,
+profile. It enables noding, a `0.1` fixed grid, `0.5` whole-line pre-snap,
 `GeosCompat` coordinate restoration, diagnostics, provenance, and the
 `cfb_robust_v1` profile ID. The Python `cfb_robust_options()` helper emits the
 same canonical options. Changing one of those values creates a different
@@ -52,6 +52,11 @@ to full Z, provenance, representative-edge, diagnostics, or error equality.
 - `GeosCompat` restores one deterministic nearest source XY per snapped node. It
   targets Shapely-style snap plus full-precision noding, but it is not GEOS
   `set_precision` emulation and can diverge for degenerate or many-to-one snaps.
+- `GeosCompat` pre-snap follows Shapely `snap(line, unary_union(lines), tolerance)`
+  on whole source lines. Up to and including 1.3.0 it handled each segment alone,
+  with an inclusive tolerance, so stored `GeosCompat` and `cfb_robust_v1` results
+  can differ in geometry, face count, and provenance. `Grid` pre-snap is unchanged.
+  See [pre-snap](noding-guarantees.md#pre-snap-and-execution-controls).
 - Z reconstruction, Z conflicts, source provenance, representative edge IDs,
   diagnostics, and execution errors have no equivalent in polygon-only
   GEOS/Shapely references. Equality claims must exclude those fields or use a
