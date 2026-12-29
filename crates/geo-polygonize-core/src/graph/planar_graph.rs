@@ -2434,15 +2434,12 @@ impl PlanarGraph {
         };
         let mut work_items = 0;
         let mut seeds = Vec::new();
-        for node in 0..self.nodes_x.len() {
+        for (node, outgoing) in self.nodes_outgoing.iter().enumerate() {
             if let Some(execution_policy) = execution_policy {
                 execution_policy.check_cancelled_every("graph_components", work_items)?;
             }
             work_items += 1;
-            if self.nodes_outgoing[node]
-                .iter()
-                .any(|&directed| is_active(directed))
-            {
+            if outgoing.iter().any(|&directed| is_active(directed)) {
                 seeds.push(node);
             }
         }
