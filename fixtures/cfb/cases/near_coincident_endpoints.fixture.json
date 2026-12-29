@@ -4,7 +4,7 @@
   "optionsProfile": "cfb_robust_v1",
   "stride": 2,
   "expectedStatus": "pass",
-  "reason": "The 3e-10 offset encloses a sliver of about 3e-21 square units in floating precision. The 0.1 topology grid must collapse it instead of returning a face.",
+  "reason": "The 3e-10 offset must not produce a sliver face. The 0.1 topology grid also merges the endpoints, which leaves three dangles instead of five.",
   "blockingForCfb": true,
   "lines": [
     {"id": 10, "family": "lot_line", "coords": [[6120.4, 4870.9], [6127.4, 4965.9]]},

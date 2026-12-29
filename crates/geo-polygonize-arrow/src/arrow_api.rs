@@ -1,6 +1,9 @@
 use arrow::array::{Array, AsArray, GenericListArray};
 use arrow::datatypes::{DataType, Field, Float64Type};
-use geo_polygonize_core::{polygonize, Coord3D, Line3D, PolygonizeError};
+use geo_polygonize_core::{
+    polygonize_grouped_lines_with_execution_policy, Coord3D, ExecutionPolicy, Line3D,
+    PolygonizeError,
+};
 use geo_traits::to_geo::ToGeoLineString;
 use geoarrow::array::{GeoArrowArray, GeoArrowArrayAccessor, LineStringArray, PolygonBuilder};
 use geoarrow::datatypes::{Dimension, GeoArrowType, Metadata, PolygonType};
@@ -17,9 +20,10 @@ pub fn polygonize_arrow(
     let metadata = linestring_metadata(field)?;
 
     let mut lines = Vec::new();
+    let mut segment_counts = Vec::new();
 
     match LineStringArray::try_from((array, field)) {
-        Ok(arr) => process_linestring_array(&arr, &mut lines)?,
+        Ok(arr) => process_linestring_array(&arr, &mut lines, &mut segment_counts)?,
         Err(error)
             if field
                 .extension_type_name()
@@ -28,8 +32,12 @@ pub fn polygonize_arrow(
             return Err(PolygonizeError::ArrowError(error.to_string()));
         }
         Err(_) => match array.data_type() {
-            DataType::List(_) => process_list_array(array.as_list::<i32>(), &mut lines)?,
-            DataType::LargeList(_) => process_list_array(array.as_list::<i64>(), &mut lines)?,
+            DataType::List(_) => {
+                process_list_array(array.as_list::<i32>(), &mut lines, &mut segment_counts)?
+            }
+            DataType::LargeList(_) => {
+                process_list_array(array.as_list::<i64>(), &mut lines, &mut segment_counts)?
+            }
             _ => {
                 return Err(PolygonizeError::ArrowError(format!(
                     "Failed to convert input array to LineStringArray and fallback failed. DataType: {:?}, Field: {:?}.",
@@ -40,13 +48,19 @@ pub fn polygonize_arrow(
         },
     }
 
-    let result =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| polygonize(lines, &options)))
-            .unwrap_or_else(|_| {
-                Err(PolygonizeError::Panic(
-                    "Panic occurred in Rust core".to_string(),
-                ))
-            })?;
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        polygonize_grouped_lines_with_execution_policy(
+            lines,
+            &segment_counts,
+            &options,
+            &ExecutionPolicy::default(),
+        )
+    }))
+    .unwrap_or_else(|_| {
+        Err(PolygonizeError::Panic(
+            "Panic occurred in Rust core".to_string(),
+        ))
+    })?;
 
     let geo_polygons: Vec<geo::Polygon> = result
         .polygons
@@ -116,10 +130,12 @@ pub(crate) fn linestring_metadata(field: &Field) -> Result<Arc<Metadata>, Polygo
 fn process_linestring_array(
     arr: &LineStringArray,
     lines: &mut Vec<Line3D>,
+    segment_counts: &mut Vec<usize>,
 ) -> Result<(), PolygonizeError> {
     for i in 0..arr.len() {
         if let Ok(Some(geom)) = arr.get(i) {
             let ls = geom.to_line_string();
+            segment_counts.push(ls.0.len().saturating_sub(1));
             for line in ls.lines() {
                 let p1 = Coord3D::new(line.start.x, line.start.y, 0.0);
                 let p2 = Coord3D::new(line.end.x, line.end.y, 0.0);
@@ -134,6 +150,7 @@ fn process_linestring_array(
 fn process_list_array<O: arrow::array::OffsetSizeTrait>(
     list_arr: &GenericListArray<O>,
     lines: &mut Vec<Line3D>,
+    segment_counts: &mut Vec<usize>,
 ) -> Result<(), PolygonizeError> {
     // Values should be StructArray with x, y
     let values = list_arr.values();
@@ -221,6 +238,7 @@ fn process_list_array<O: arrow::array::OffsetSizeTrait>(
             });
         }
 
+        segment_counts.push(end - start - 1);
         // Iterate points in the linestring
         for j in start..end - 1 {
             let x1 = x_vals.value(j);

@@ -9706,6 +9706,8 @@ fn merge_duplicate_polygon_provenance(
 struct InputSegment {
     line: Line<f64>,
     geometry_index: usize,
+    /// Position of this segment within its line string.
+    line_string_segment: usize,
 }
 
 fn line_string_segments(
@@ -9714,7 +9716,7 @@ fn line_string_segments(
     segments: &mut Vec<InputSegment>,
     execution_policy: &ExecutionPolicy,
 ) -> Result<()> {
-    for line in line.lines() {
+    for (line_string_segment, line) in line.lines().enumerate() {
         let observed = segments.len().checked_add(1).ok_or_else(|| {
             PolygonizeError::InternalInvariantViolation {
                 reason: "tiled component segment counter overflow".to_string(),
@@ -9729,6 +9731,7 @@ fn line_string_segments(
         segments.push(InputSegment {
             line,
             geometry_index,
+            line_string_segment,
         });
     }
     Ok(())
@@ -11314,9 +11317,26 @@ impl<'a> TiledPolygonizer<'a> {
                     ))
                 })
                 .collect::<Result<Vec<_>>>()?;
-            let (snapped, _) = SnapNoder::pre_snap_to_reference_vertices_with_stats(
+            // Line IDs are segment positions here, so declare the line strings.
+            let mut line_strings = Vec::<crate::types::SourceLineString>::new();
+            for (segment_start, segment) in source_segments.iter().enumerate() {
+                match line_strings.last_mut() {
+                    Some(line_string) if segment.line_string_segment > 0 => {
+                        line_string.segment_count += 1;
+                    }
+                    _ => line_strings.push(crate::types::SourceLineString {
+                        segment_start,
+                        segment_count: 1,
+                        source_id: None,
+                        kind: crate::types::SourceChainKind::Unavailable,
+                    }),
+                }
+            }
+            let (snapped, _) = SnapNoder::pre_snap_with_strategy(
                 &lines,
+                &line_strings,
                 self.options.pre_snap_tolerance,
+                &self.options.snap_strategy,
                 self.options.z.policy,
                 &self.execution_policy,
             )?;
@@ -11331,6 +11351,7 @@ impl<'a> TiledPolygonizer<'a> {
                     Ok(InputSegment {
                         line: line.to_line_2d(),
                         geometry_index: source.geometry_index,
+                        line_string_segment: source.line_string_segment,
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -11393,6 +11414,7 @@ impl<'a> TiledPolygonizer<'a> {
                     Ok(InputSegment {
                         line: line.to_line_2d(),
                         geometry_index: source.geometry_index,
+                        line_string_segment: source.line_string_segment,
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;

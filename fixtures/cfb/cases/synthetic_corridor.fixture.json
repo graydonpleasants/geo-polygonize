@@ -4,7 +4,7 @@
   "optionsProfile": "cfb_robust_v1",
   "stride": 2,
   "expectedStatus": "pass",
-  "reason": "Shapely 2.1.2 / GEOS 3.13.1 with a 0.5 snap also finds 61 faces, none with holes, with an area of 213207.8665 and 17 dangles. The area and dangle count below are native output: GEOS moves whole lines, so its area differs by 1.8.",
+  "reason": "Shapely 2.1.2 / GEOS 3.13.1 with a 0.5 snap also finds 61 faces, none with holes, and 17 dangles, with an area of 213207.8665. The area below includes the 0.1 topology grid, so it differs by 2.0. Without the grid every face matches.",
   "blockingForCfb": true,
   "lines": [
     {"id":1,"family":"right_of_way","coords":[[4996.8621,7008.457],[4998.1671,7009.3957],[4999.4204,7010.3368],[5000.6737,7011.2777],[5001.9273,7012.2182],[5003.181,7013.1581],[5004.435,7014.0973],[5005.6892,7015.0356],[5006.9439,7015.973],[5008.1989,7016.9092],[5009.4545,7017.8442],[5010.7105,7018.7778],[5011.9671,7019.7098],[5013.2243,7020.6402],[5014.4822,7021.5687],[5015.7407,7022.4953],[5017.0001,7023.4197],[5018.2602,7024.342],[5019.5213,7025.2619],[5020.7832,7026.1793],[5022.0461,7027.0941],[5023.31,7028.0061],[5024.575,7028.9152],[5025.9068,7029.7099]]},
@@ -253,9 +253,9 @@
   ],
   "expected": {
     "polygonCount": 61,
-    "totalArea": 213206.0901780369,
+    "totalArea": 213205.8665304006,
     "areaTolerance": 1e-06,
-    "dangleCount": 15,
+    "dangleCount": 17,
     "cutEdgeCount": 0,
     "invalidRingCount": 0,
     "ownedHoleCount": 0,

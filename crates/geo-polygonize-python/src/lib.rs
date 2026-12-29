@@ -1,7 +1,7 @@
 use numpy::{PyArray1, PyReadonlyArray1};
 use polygonize_core::{
-    normalize_polygonize_error, polygonize_with_execution_policy, CancellationToken, Coord3D,
-    ExecutionPolicy, Line3D, PolygonizeError, PolygonizerOptions, PolygonizerResult,
+    normalize_polygonize_error, polygonize_grouped_lines_with_execution_policy, CancellationToken,
+    Coord3D, ExecutionPolicy, Line3D, PolygonizeError, PolygonizerOptions, PolygonizerResult,
     PrecisionModel, TopologyFingerprintV1,
 };
 use pyo3::create_exception;
@@ -181,6 +181,7 @@ fn to_py_err(err: PolygonizeError) -> PyErr {
 fn polygonize_without_gil(
     py: Python<'_>,
     lines: Vec<Line3D>,
+    segment_counts: Vec<usize>,
     options: PolygonizerOptions,
     execution_limits: PythonExecutionLimits,
     output_mode: OutputMode,
@@ -194,7 +195,12 @@ fn polygonize_without_gil(
     let worker = thread::spawn(move || {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let native_started = Instant::now();
-            let result = polygonize_with_execution_policy(lines, &options, &policy)?;
+            let result = polygonize_grouped_lines_with_execution_policy(
+                lines,
+                &segment_counts,
+                &options,
+                &policy,
+            )?;
             let native_polygonize = native_started.elapsed();
             let buffer_started = Instant::now();
             let buffers = output_mode
@@ -482,6 +488,7 @@ fn polygonize_internal<'py>(
     }
 
     let mut lines = Vec::with_capacity(coords_slice.len() / stride_usize);
+    let mut segment_counts = Vec::with_capacity(offsets_slice.len());
 
     if !offsets_slice.is_empty() {
         for i in 0..offsets_slice.len() {
@@ -526,6 +533,7 @@ fn polygonize_internal<'py>(
                 0
             };
 
+            segment_counts.push(end.saturating_sub(1).saturating_sub(start));
             for j in start..end.saturating_sub(1) {
                 let idx = j * stride_usize;
                 let jdx = (j + 1) * stride_usize;
@@ -552,6 +560,7 @@ fn polygonize_internal<'py>(
     let mut output = polygonize_without_gil(
         py,
         lines,
+        segment_counts,
         options,
         execution_limits,
         output_mode,

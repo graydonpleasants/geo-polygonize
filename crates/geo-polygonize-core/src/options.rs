@@ -184,9 +184,10 @@ pub struct PolygonizerOptions {
 
     /// Snap input segments to nearby vertices from exact-noded input linework before grid noding.
     ///
-    /// A value of `0.0` disables pre-snap. This mirrors the CFB/Shapely
-    /// `snap(line, unary_union(all_lines), tolerance)` step closely enough to
-    /// close small CAD gaps before polygonization.
+    /// A value of `0.0` disables pre-snap. With `SnapStrategy::GeosCompat`, whole source
+    /// lines are snapped like Shapely `snap(line, unary_union(all_lines), tolerance)`, and
+    /// the tolerance is exclusive. With `SnapStrategy::Grid`, each segment is snapped on
+    /// its own, and the tolerance is inclusive.
     ///
     /// Default: `0.0`
     #[serde(default)]
@@ -386,6 +387,7 @@ impl PrecisionModel {
 /// `GeosCompat` uses the grid for topology, then restores one deterministic nearest source XY
 /// coordinate per snapped node. This targets Shapely-style `snap` followed by full-precision
 /// noding and polygonization; it does not emulate `set_precision` output.
+/// The strategy also selects how `pre_snap_tolerance` is applied.
 ///
 /// **Scale Guidance:**
 /// Use `Grid` when an explicit precision model is the desired output contract.

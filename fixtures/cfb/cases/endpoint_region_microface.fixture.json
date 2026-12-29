@@ -4,21 +4,20 @@
   "optionsProfile": "cfb_robust_v1",
   "stride": 2,
   "expectedStatus": "pass",
-  "reason": "Pre-snap moves each end back to the crossing. It must still keep the original end positions as reference vertices, which closes one small triangle. See docs/pre-snap-endpoint-fixture.md.",
+  "reason": "Whole-line pre-snap closes no face here, the same as Shapely 2.1.2 / GEOS 3.13.1. The Grid snap strategy keeps the original end positions as reference vertices and does close one small triangle; a Rust test covers that. See docs/pre-snap-endpoint-fixture.md.",
   "blockingForCfb": true,
   "lines": [
     {"id": 10, "family": "curb", "coords": [[-9, 7], [-0.02, -0.21]]},
     {"id": 20, "family": "curb", "coords": [[8, 10], [-0.12, -0.17]]}
   ],
   "expected": {
-    "polygonCount": 1,
-    "totalArea": 0.0016195950138719055,
+    "polygonCount": 0,
+    "totalArea": 0,
     "areaTolerance": 1e-10,
-    "dangleCount": 2,
+    "dangleCount": 4,
     "cutEdgeCount": 0,
     "invalidRingCount": 0,
     "ownedHoleCount": 0,
-    "unassignedHoleCount": 1,
-    "boundaryLineIds": [10, 20]
+    "unassignedHoleCount": 0
   }
 }

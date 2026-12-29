@@ -7,6 +7,7 @@
  * `GeosCompat` uses the grid for topology, then restores one deterministic nearest source XY
  * coordinate per snapped node. This targets Shapely-style `snap` followed by full-precision
  * noding and polygonization; it does not emulate `set_precision` output.
+ * The strategy also selects how `pre_snap_tolerance` is applied.
  *
  * **Scale Guidance:**
  * Use `Grid` when an explicit precision model is the desired output contract.

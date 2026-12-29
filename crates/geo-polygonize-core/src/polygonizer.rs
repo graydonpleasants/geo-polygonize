@@ -130,6 +130,44 @@ pub fn polygonize_with_execution_policy(
     polygonizer.polygonize_owned(collected)
 }
 
+/// Polygonize flattened line strings whose boundaries are known to the caller.
+///
+/// `segment_counts` holds the number of consecutive `lines` in each line string.
+/// Bindings use this so that `SnapStrategy::GeosCompat` pre-snap sees the original
+/// line strings; line IDs alone do not identify them.
+#[doc(hidden)]
+pub fn polygonize_grouped_lines_with_execution_policy(
+    lines: impl IntoIterator<Item = Line3D>,
+    segment_counts: &[usize],
+    options: &PolygonizerOptions,
+    execution_policy: &ExecutionPolicy,
+) -> Result<PolygonizerResult> {
+    let (collected, _) = collect_owned_lines(lines, execution_policy)?;
+    let mut segment_start = 0usize;
+    let mut source_line_strings = Vec::with_capacity(segment_counts.len());
+    for &segment_count in segment_counts {
+        source_line_strings.push(SourceLineString {
+            segment_start,
+            segment_count,
+            source_id: collected.get(segment_start).map(|line| line.line_id),
+            kind: SourceChainKind::Original,
+        });
+        segment_start = segment_start.saturating_add(segment_count);
+    }
+    if segment_start != collected.len() {
+        return Err(PolygonizeError::InvalidBufferShape {
+            reason: format!(
+                "line-string segment counts cover {segment_start} segments, got {}",
+                collected.len()
+            ),
+        });
+    }
+    let mut polygonizer =
+        Polygonizer::with_options(options.clone()).with_execution_policy(execution_policy.clone());
+    polygonizer.input_line_strings = source_line_strings;
+    polygonizer.polygonize_owned(collected)
+}
+
 /// Polygonize an owned stream while recording a bounded topology trace.
 #[doc(hidden)]
 pub fn polygonize_with_trace(
@@ -511,9 +549,11 @@ impl Polygonizer {
         if self.options.node_input {
             let mut pre_snap_vertex_candidates = 0;
             if self.options.pre_snap_tolerance > 0.0 {
-                let (snapped, candidates) = SnapNoder::pre_snap_to_reference_vertices_with_stats(
+                let (snapped, candidates) = SnapNoder::pre_snap_with_strategy(
                     &all_segments,
+                    &self.input_line_strings,
                     self.options.pre_snap_tolerance,
+                    &self.options.snap_strategy,
                     self.options.z.policy,
                     &self.execution_policy,
                 )?;

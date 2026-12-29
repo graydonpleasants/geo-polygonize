@@ -54,3 +54,4 @@ pub mod monotone;
 pub mod snap;
 pub mod sweep;
 pub mod validate;
+pub(crate) mod whole_line_snap;

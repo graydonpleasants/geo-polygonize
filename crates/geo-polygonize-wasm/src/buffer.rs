@@ -12,6 +12,16 @@ pub fn parse_buffer_lines(
     stride: u8,
     line_ids: Option<&[u32]>,
 ) -> Result<Vec<Line3D>, BufferError> {
+    parse_buffer_line_strings(coords, offsets, stride, line_ids).map(|(lines, _)| lines)
+}
+
+/// Flattened segments, and the number of segments in each line string.
+pub(crate) fn parse_buffer_line_strings(
+    coords: &[f64],
+    offsets: &[u32],
+    stride: u8,
+    line_ids: Option<&[u32]>,
+) -> Result<(Vec<Line3D>, Vec<usize>), BufferError> {
     if stride != 2 && stride != 3 {
         return Err(BufferError {
             name: "InvalidArgumentType",
@@ -46,6 +56,7 @@ pub fn parse_buffer_lines(
             message: "input segment count exceeds addressable capacity".to_string(),
         })?;
     let mut lines = Vec::with_capacity(segment_count);
+    let mut segment_counts = Vec::with_capacity(offsets.len());
     for (i, &start) in offsets.iter().enumerate() {
         let start = start as usize;
         let end = offsets
@@ -75,6 +86,7 @@ pub fn parse_buffer_lines(
         }
 
         let line_id = line_ids.map_or(0, |ids| ids[i]);
+        segment_counts.push(end.saturating_sub(1).saturating_sub(start));
         for j in start..end.saturating_sub(1) {
             let index = j * stride;
             let next = (j + 1) * stride;
@@ -93,5 +105,20 @@ pub fn parse_buffer_lines(
             ));
         }
     }
-    Ok(lines)
+    Ok((lines, segment_counts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn segment_counts_follow_offsets() {
+        let coords = [0., 0., 1., 0., 1., 0., 1., 1., 0., 1., 5., 5.];
+        let Ok((lines, counts)) = parse_buffer_line_strings(&coords, &[0, 2, 5], 2, None) else {
+            panic!("valid buffers");
+        };
+        assert_eq!(lines.len(), 3);
+        assert_eq!(counts, [1, 2, 0]);
+    }
 }
