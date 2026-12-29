@@ -154,7 +154,8 @@ jobs:
     name: Python ABI (${{ matrix.python-version }})
     needs: [changes, python-abi-build]
     if: needs.changes.outputs.python == 'true'
-    runs-on: ubuntu-latest
+    # setup-python has no 3.8 build for newer Ubuntu images.
+    runs-on: ${{ matrix.python-version == '3.8' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
