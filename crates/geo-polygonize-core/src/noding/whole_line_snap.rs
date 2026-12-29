@@ -563,8 +563,7 @@ impl<'a> Polyline<'a> {
             self.last + 1
         };
         let mut pending = BTreeSet::new();
-        for node in 0..vertices {
-            let p = self.position[node];
+        for (node, &p) in self.position.iter().enumerate().take(vertices) {
             references.near_segment(p, p, tolerance, |reference| {
                 pending.insert((reference, node));
             })?;
