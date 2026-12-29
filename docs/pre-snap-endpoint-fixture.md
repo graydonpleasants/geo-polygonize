@@ -1,5 +1,11 @@
 # Reviewed endpoint-reference fixture changes
 
+> **Superseded for `GeosCompat`.** This page records the per-segment pre-snap of
+> 1.3.0. `SnapStrategy::GeosCompat`, and so `cfb_robust_v1`, now snaps whole lines as
+> GEOS does; see [pre-snap](guide/noding-guarantees.md#pre-snap-and-execution-controls)
+> and [the fixture review below](#whole-line-pre-snap). `SnapStrategy::Grid` still
+> behaves as described here.
+
 The endpoint-region insertion correction changes one existing public CFB fixture,
 `large_lot_block_anon_curb_snap_gap`. Its original source coordinates, line IDs,
 `cfb_robust_v1` options, and area tolerance are unchanged. Only the reviewed
@@ -33,8 +39,8 @@ Two subsets of the original public fixture reproduce the three added faces:
   and the existing grid/source-coordinate-restoration policy. They are valid
   native boundaries, but are not claimed to match GEOS whole-LineString snapping.
 
-The new `cfb_endpoint_reference_insertions_retain_reviewed_microfaces` regression
-uses those original source groups and asserts triangle counts, positive areas,
+At the time, the `cfb_endpoint_reference_insertions_retain_reviewed_microfaces`
+regression used those original source groups and asserted triangle counts, positive areas,
 simple triangular structure, and exact boundary source IDs. Both groups produce
 zero faces before the endpoint correction. Run it together with the complete
 fixture gates:
@@ -76,3 +82,40 @@ qualify application filters, source-priority rules or grading. Store the library
 version and repository commit alongside the options/profile ID when comparing
 geometry and provenance across this correction; a profile ID alone does not
 identify the implementation that produced a stored result.
+
+## Whole-line pre-snap
+
+Whole-line pre-snap changes `cfb_robust_v1` output for one of the four public CFB
+fixtures, `large_lot_block_anon_curb_snap_gap`. The other three keep the same
+geometry, boundary source IDs and asserted metrics. In
+`large_lot_block_anon_rw_unassigned_hole`, 66 per-edge representative IDs change where
+coincident lines share an edge.
+
+| Metric | Per-segment (1.3.0) | Whole-line |
+| --- | ---: | ---: |
+| Polygons | 1,256 | 1,257 |
+| Summed polygon area | 8,797,796.791472947 | 8,797,786.123279827 |
+| Dangles | 2,569 | 2,637 |
+| Cuts | 49 | 46 |
+| Invalid rings | 0 | 0 |
+
+Of the polygons, 1,226 match, 30 are gone and 31 are new. Six matching polygons gain
+or lose a boundary source ID. All 1,257 are valid and none overlap.
+
+Shapely 2.1.2 / GEOS 3.13.1 returns 1,261 faces for the same lines and tolerance.
+Faces, here and above, are matched by area (4 decimals) and centroid (3 decimals):
+
+| Native configuration | Per-segment (1.3.0) | Whole-line |
+| --- | ---: | ---: |
+| Floating precision | 1,194 | 1,261 |
+| `cfb_robust_v1` (0.1 grid) | 1,033 | 1,046 |
+
+In floating precision every face matches and there are no extra ones. The fixed grid,
+which Shapely's recipe does not have, accounts for the profile's remaining difference.
+On this input plain floating noding is inexact, so both libraries merge reference
+vertices that are within about 1e-7 of each other.
+
+The two source groups above were rechecked against GEOS. Lines `207, 2803` close no
+face in either library. Lines `2262, 3038, 3057` give the same two microfaces in both
+when the grid is off. `cfb_endpoint_microface_groups_match_geos_whole_line_snapping`
+asserts this.

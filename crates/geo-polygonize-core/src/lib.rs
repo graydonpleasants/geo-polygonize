@@ -68,14 +68,14 @@ pub use options::{
 };
 #[doc(hidden)]
 pub use options::{DedupPolicy, TileOwnershipPolicy};
-#[doc(hidden)]
-pub use polygonizer::Polygonizer;
 pub use polygonizer::{
     polygonize, polygonize_line_strings, polygonize_line_strings_with_execution_policy,
     polygonize_to_multi_polygon, polygonize_with_execution_policy, polygonize_with_trace,
     polygonize_with_trace_limits, polygonize_with_workspace,
     polygonize_with_workspace_and_execution_policy, PolygonizerResult, PolygonizerWorkspace,
 };
+#[doc(hidden)]
+pub use polygonizer::{polygonize_grouped_lines_with_execution_policy, Polygonizer};
 #[doc(hidden)]
 pub use tiling::{
     PartitionOracleDifferenceV1, StitchingReport, TileBoundarySide, TileComponentConnection,
