@@ -18,7 +18,7 @@ artifacts and attached a complete report to the GitHub release.
 3.  **Run Tests**:
     - Compare the supported Rust facade against the latest published release.
       The `release-contract` job in `.github/workflows/ci.yml` currently uses
-      `geo-polygonize-v1.2.0` as its semver baseline for the next minor release.
+      `geo-polygonize-v1.3.0` as its semver baseline for the next minor release.
       Advance this baseline after each completed publication; do not compare
       against the pending release tag.
     - Run `cargo test` to verify Rust tests.
