@@ -19,26 +19,26 @@ fn cfb_fixtures_match_expected_output() {
 
 #[test]
 fn cfb_endpoint_reference_insertions_retain_reviewed_microfaces() {
-    let fixture = cfb_fixture_paths()
-        .into_iter()
-        .map(|path| read_cfb_fixture(&path))
-        .find(|fixture| fixture.case_id == "large_lot_block_anon_curb_snap_gap")
-        .expect("the public curb fixture must exist");
-
-    // These original source groups independently reproduce the three additional
-    // faces. The first closes during pre-snap; the other two also depend on the
-    // existing fixed-grid/source-coordinate-restoration policy.
-    for (ids, expected_areas) in [
-        (vec![207, 2803], vec![0.000185459140050504]),
+    // Neither group has any face without endpoint-region reference insertion.
+    // The first closes during pre-snap; the second also depends on the fixed
+    // grid and on source-coordinate restoration.
+    for (case_id, expected_areas) in [
+        ("endpoint_region_microface", vec![0.0016195950138719]),
         (
-            vec![2262, 3038, 3057],
-            vec![0.000002040355795070, 0.000015179968006478],
+            "grid_restored_microfaces",
+            vec![0.0031930827795351, 0.0059107422358875],
         ),
     ] {
-        let lines = fixture_lines(&fixture)
+        let fixture = cfb_fixture_paths()
             .into_iter()
-            .filter(|line| ids.contains(&line.line_id));
-        let result = polygonize(lines, &PolygonizerOptions::cfb_robust_v1()).unwrap();
+            .map(|path| read_cfb_fixture(&path))
+            .find(|fixture| fixture.case_id == case_id)
+            .unwrap_or_else(|| panic!("fixture {case_id} must exist"));
+        let result = polygonize(
+            fixture_lines(&fixture),
+            &PolygonizerOptions::cfb_robust_v1(),
+        )
+        .unwrap();
         assert_eq!(result.polygons.len(), expected_areas.len());
         let mut areas: Vec<_> = result
             .polygons
@@ -49,7 +49,7 @@ fn cfb_endpoint_reference_insertions_retain_reviewed_microfaces() {
         for (actual, expected) in areas.into_iter().zip(expected_areas) {
             assert!((actual - expected).abs() < 1e-10);
         }
-        let expected_ids: Vec<u64> = ids.into_iter().map(u64::from).collect();
+        let expected_ids: Vec<u64> = fixture.lines.iter().map(|l| u64::from(l.id)).collect();
         for polygon in result.polygons {
             assert_eq!(polygon.exterior.len(), 4);
             assert!(polygon.interiors.is_empty());

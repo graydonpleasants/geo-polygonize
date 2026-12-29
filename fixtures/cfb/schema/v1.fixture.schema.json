@@ -47,6 +47,8 @@
         "dangleCount": { "type": "integer", "minimum": 0 },
         "cutEdgeCount": { "type": "integer", "minimum": 0 },
         "invalidRingCount": { "type": "integer", "minimum": 0 },
+        "ownedHoleCount": { "type": "integer", "minimum": 0 },
+        "unassignedHoleCount": { "type": "integer", "minimum": 0 },
         "zConflictNodeCount": { "type": "integer", "minimum": 0 },
         "zConflictLineIds": {
           "type": "array",

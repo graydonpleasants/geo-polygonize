@@ -1,78 +1,64 @@
-# Reviewed endpoint-reference fixture changes
+# Endpoint-region pre-snap fixtures
 
-The endpoint-region insertion correction changes one existing public CFB fixture,
-`large_lot_block_anon_curb_snap_gap`. Its original source coordinates, line IDs,
-`cfb_robust_v1` options, and area tolerance are unchanged. Only the reviewed
-expected polygon count, summed area, dangle count, and explanation are updated.
+Pre-snap moves each line end to a nearby reference vertex. Since #1561 it also
+keeps references that lie just beyond a moved end, so that moving the end does
+not reopen a gap that is within tolerance. The CFB fixtures below protect that
+behaviour. All of their geometry is invented.
 
-| Metric | Previous output | Corrected output |
+| Fixture | Faces | Faces without endpoint-region insertion |
 | --- | ---: | ---: |
-| Polygons | 1,253 | 1,256 |
-| Summed polygon area | 8,797,796.79145574 | 8,797,796.791472947 |
-| Dangles | 2,570 | 2,569 |
-| Cuts | 49 | 49 |
-| Invalid rings | 0 | 0 |
-| Owned holes | 10 | 10 |
+| `endpoint_region_microface` | 1 | 0 |
+| `grid_restored_microfaces` | 2 | 0 |
+| `synthetic_corridor` | 61 | 37 |
+| `synthetic_blocks` | 1,345 | 946 |
 
-All 1,256 polygons were independently checked with Shapely 2.1.2 / GEOS 3.13.1:
-they are valid, and there are no positive-area overlapping polygon pairs. The
-union gains approximately 0.00001722032380155 square input units and loses no
-area. The other three public CFB fixtures retain their geometry and all asserted
-metrics, including the Z-conflict and boundary-source-ID checks.
+The last column comes from running each fixture with only that change undone.
 
-## Small exact reductions
+## Small exact cases
 
-Two subsets of the original public fixture reproduce the three added faces:
+- `endpoint_region_microface`: two lines cross just before their ends. Pre-snap
+  moves both ends back to the crossing. Keeping the original end positions as
+  references closes one triangle of area 0.0016195950138719.
+- `grid_restored_microfaces`: three lines cross each other just before their
+  ends, giving triangles of areas 0.0031930827795351 and 0.0059107422358875.
+  They also depend on the 0.1 topology grid and on restoring source coordinates.
 
-- Source IDs `207, 2803`: one triangle of area 0.000185459140050504. It is split
-  from an existing face, and its short edge accounts for the removed dangle.
-  The old pre-snap result has an open boundary; corrected pre-snap contains all
-  three sides. GEOS independently polygonizes that same prepared face exactly.
-- Source IDs `2262, 3038, 3057`: two triangles of areas 0.000015179968006478 and
-  0.000002040355795070. These depend on both the corrected pre-snap insertion
-  and the existing grid/source-coordinate-restoration policy. They are valid
-  native boundaries, but are not claimed to match GEOS whole-LineString snapping.
+`cfb_endpoint_reference_insertions_retain_reviewed_microfaces` checks triangle
+counts, areas, simple triangular structure and exact boundary source IDs.
 
-The new `cfb_endpoint_reference_insertions_retain_reviewed_microfaces` regression
-uses those original source groups and asserts triangle counts, positive areas,
-simple triangular structure, and exact boundary source IDs. Both groups produce
-zero faces before the endpoint correction. Run it together with the complete
-fixture gates:
+## Large generated cases
+
+`scripts/generate_cfb_fixtures.py` lays out `synthetic_blocks` and
+`synthetic_corridor` from constants and fixed seeds. It writes only `lines`; the
+`expected` block is reviewed and edited by hand. After changing the generator:
 
 ```sh
+python scripts/generate_cfb_fixtures.py
 cargo test --locked -p geo-polygonize-core --test cfb_fixtures
+python -m pytest tests/test_cfb_fixtures.py
 ```
+
+## Comparison with GEOS
+
+Checked with Shapely 2.1.2 / GEOS 3.13.1, using a 0.5 snap, `unary_union` and
+`polygonize_full`:
+
+- `synthetic_blocks`: the same face, dangle, cut-edge and owned-hole counts. The
+  total area differs by 0.011 in 17,313,542.
+- `synthetic_corridor`: the same face, cut-edge and owned-hole counts. GEOS
+  reports 17 dangles instead of 15, and the total area differs by 1.8 in 213,206.
+- `bridged_island`: identical counts and geometry.
+- `near_coincident_endpoints`: no faces in either.
+- The two microface cases differ by design. GEOS snaps whole lines and returns 0
+  faces and 1 face. Native output is valid and has no overlapping faces.
 
 ## Interpretation limits
 
-The profile returns raw bounded faces without an application minimum-area filter.
-These are three microfaces, not three recovered lot-sized regions. The historical
-comparison with 1,253 area-filtered GEOS polygons is no longer a claim of equal
-raw counts. Source attribution can also gain IDs on retained faces when inserted
-connectors overlap their boundaries; unchanged geometry does not imply unchanged
-provenance.
+The profile returns raw bounded faces without a minimum-area filter, so
+microfaces are not lot-sized regions. These fixtures record reviewed native
+output, not GEOS topology parity. Store the library version and repository commit
+alongside the profile ID when comparing geometry or provenance across versions.
 
-This is a deliberately reviewed geometry expectation change, not a blanket golden
-regeneration or proof of GEOS topology parity. Application filtering, source
-priority, grading, and the versioned profile/release contract remain adoption
-decisions outside this correctness patch.
-
-## Integration with point-touch ring extraction
-
-The endpoint fix is stacked above the ring-extraction correction in #1562.
-The joint regression closes a gapped outer boundary containing an inner triangle
-that touches the opposite corner. With both corrections, the outer polygon has
-area 41.55 and owns the triangular hole; the inner face has area 3. Each fix
-alone fails this regression.
-
-The test checks 512 combinations of precision, tolerance, feature order and edge
-direction. Every combination retains simple boundaries, exact source sets, and
-an identical full topology fingerprint within its selected options. No dangles,
-cuts or invalid rings remain. The unchanged `cfb_robust_v1` options are covered;
-modified options are tested without claiming that profile identifier.
-
-This qualifies the combined core behavior on the retained fixtures. It does not
-qualify application filters, source-priority rules or grading. Store the library
-version and repository commit alongside the options/profile ID when comparing
-geometry and provenance across this correction; a profile ID alone does not
-identify the implementation that produced a stored result.
+For the combination with point-touch ring extraction (#1562), see
+`pre_snap_point_touch_integration.rs` and the
+[point-touch notes](point-touch-ring-regression.md).

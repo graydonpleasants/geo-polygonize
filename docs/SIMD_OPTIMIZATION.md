@@ -246,9 +246,10 @@ cargo run --release -p geo-polygonize-core --example ring_straddle_density -- \
   fixtures/cfb/cases crates/geo-polygonize-core/tests/workloads/clips examples/data
 ```
 
-Results for every local input (35 files, 14 with output rings). The CFB
-`large_lot_block_anon_curb_snap_gap` fixture supplies about 93% of the queries
-(1,253 shells, 10 holes, rings up to 820 coordinates):
+Results for every local input at the time (35 files, 14 with output rings). One
+large CFB block fixture supplied about 93% of the queries (1,253 shells, 10
+holes, rings up to 820 coordinates). Synthetic fixtures have since replaced that
+input, so the current files do not reproduce this table:
 
 | Family / ring coordinates | Queries | Active batches | Straddling edges per query |
 |---|---:|---:|---:|
@@ -274,7 +275,7 @@ Reading:
   there are few batches and any straddle activates one. Even at 5–32
   coordinates, two thirds of full batches are empty.
 - The synthetic clips produce few or no rings under default options, so the
-  local evidence comes mostly from one anonymized CFB block.
+  local evidence comes mostly from one CFB block.
 
 The OSM production tiers (`docs/guide/production-corpus.md`, materialized from
 `california-260801.osm.pbf` on 2026-09-29) were measured with `--node`, matching
@@ -319,8 +320,8 @@ interleaved rounds, median of each round:
 
 | Input | Total before | Total after | Containment before | Containment after |
 |---|---:|---:|---:|---:|
-| CFB curb-snap-gap block | 73.2–73.4 ms | 73.2–73.5 ms | 1.49–1.55 ms | 1.51–1.54 ms |
-| CFB unassigned-hole block | 5.74–5.84 ms | 5.76–5.87 ms | 0.21–0.22 ms | 0.20–0.23 ms |
+| CFB block, large (since replaced) | 73.2–73.4 ms | 73.2–73.5 ms | 1.49–1.55 ms | 1.51–1.54 ms |
+| CFB block, small (since replaced) | 5.74–5.84 ms | 5.76–5.87 ms | 0.21–0.22 ms | 0.20–0.23 ms |
 | OSM highways 10k | 12.1–12.3 ms | 12.2–12.4 ms | 0.52–0.53 ms | 0.53 ms |
 | OSM highways 100k | 162.9–163.5 ms | 161.2–164.0 ms | 5.87–5.93 ms | 5.88–5.94 ms |
 
@@ -330,7 +331,7 @@ moved by less than ±1.2%, except `reused_graph/100_holes/geometry_fallback`
 at +2.7%.
 
 `ContainmentStats` explains the result. A whole polygonize run makes 21
-point-in-ring calls on the CFB curb-snap-gap block (1,253 shells, 55 envelope
+point-in-ring calls on the large CFB block (1,253 shells, 55 envelope
 candidates) and 74 on the OSM 100k tier (704 shells, 327 envelope candidates).
 Envelope and area filters, the interval locator, and graph-identity touch
 checks handle the rest. Containment is 2–4% of total time, and point-in-ring

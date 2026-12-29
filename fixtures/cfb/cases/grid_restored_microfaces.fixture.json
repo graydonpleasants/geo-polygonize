@@ -1,0 +1,25 @@
+{
+  "caseId": "grid_restored_microfaces",
+  "description": "Three lines cross each other just before their ends, all within the pre-snap tolerance.",
+  "optionsProfile": "cfb_robust_v1",
+  "stride": 2,
+  "expectedStatus": "pass",
+  "reason": "Two small triangles depend on pre-snap endpoint insertion, on the 0.1 topology grid and on restoring source coordinates afterwards. See docs/pre-snap-endpoint-fixture.md.",
+  "blockingForCfb": true,
+  "lines": [
+    {"id": 10, "family": "edge_of_pavement", "coords": [[-3, 14], [0.11, -0.21]]},
+    {"id": 20, "family": "edge_of_pavement", "coords": [[4, -11], [0.21, 0.07]]},
+    {"id": 30, "family": "edge_of_pavement", "coords": [[12, 3], [0.19, -0.1]]}
+  ],
+  "expected": {
+    "polygonCount": 2,
+    "totalArea": 0.009103825015422569,
+    "areaTolerance": 1e-10,
+    "dangleCount": 3,
+    "cutEdgeCount": 0,
+    "invalidRingCount": 0,
+    "ownedHoleCount": 0,
+    "unassignedHoleCount": 1,
+    "boundaryLineIds": [10, 20, 30]
+  }
+}

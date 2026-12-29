@@ -1,0 +1,30 @@
+{
+  "caseId": "bridged_island",
+  "description": "A 40 by 30 outline with a gap at every corner contains a 10 by 10 island joined to it by one bridge. A stub and a separate square lie outside.",
+  "optionsProfile": "cfb_robust_v1",
+  "stride": 2,
+  "expectedStatus": "pass",
+  "reason": "Areas are 1100 (outline minus island), 100 and 100. The bridge is the cut edge and the stub is the dangle. The island is the owned hole; the outer boundaries of the two disconnected groups are the unassigned holes.",
+  "blockingForCfb": true,
+  "lines": [
+    {"id": 10, "family": "curb", "coords": [[0, 0], [39.7, 0]]},
+    {"id": 20, "family": "curb", "coords": [[40, 0], [40, 29.8]]},
+    {"id": 30, "family": "curb", "coords": [[40, 30], [0.3, 30]]},
+    {"id": 40, "family": "curb", "coords": [[0, 30], [0, 0.2]]},
+    {"id": 50, "family": "lot_line", "coords": [[10, 10], [20, 10], [20, 20], [10, 20], [10, 10]]},
+    {"id": 60, "family": "edge_of_pavement", "coords": [[20, 15], [40, 15]]},
+    {"id": 70, "family": "edge_of_pavement", "coords": [[20, 30], [20, 35]]},
+    {"id": 80, "family": "lot_line", "coords": [[60, 0], [70, 0], [70, 10], [60, 10], [60, 0]]}
+  ],
+  "expected": {
+    "polygonCount": 3,
+    "totalArea": 1300,
+    "areaTolerance": 1e-10,
+    "dangleCount": 1,
+    "cutEdgeCount": 1,
+    "invalidRingCount": 0,
+    "ownedHoleCount": 1,
+    "unassignedHoleCount": 2,
+    "boundaryLineIds": [10, 20, 30, 40, 50, 80]
+  }
+}
