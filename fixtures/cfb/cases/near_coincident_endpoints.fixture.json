@@ -1,0 +1,24 @@
+{
+  "caseId": "near_coincident_endpoints",
+  "description": "Three lines meet at one point, but two of the endpoints are 3e-10 away from the third.",
+  "optionsProfile": "cfb_robust_v1",
+  "stride": 2,
+  "expectedStatus": "pass",
+  "reason": "The 3e-10 offset must not produce a sliver face. The 0.1 topology grid also merges the endpoints, which leaves three dangles instead of five.",
+  "blockingForCfb": true,
+  "lines": [
+    {"id": 10, "family": "lot_line", "coords": [[6120.4, 4870.9], [6127.4, 4965.9]]},
+    {"id": 20, "family": "right_of_way", "coords": [[6117.4, 4871.05], [6120.4, 4870.9000000003]]},
+    {"id": 30, "family": "right_of_way", "coords": [[6120.4, 4870.9000000003], [6123.4, 4870.76]]}
+  ],
+  "expected": {
+    "polygonCount": 0,
+    "totalArea": 0,
+    "areaTolerance": 1e-10,
+    "dangleCount": 3,
+    "cutEdgeCount": 0,
+    "invalidRingCount": 0,
+    "ownedHoleCount": 0,
+    "unassignedHoleCount": 0
+  }
+}

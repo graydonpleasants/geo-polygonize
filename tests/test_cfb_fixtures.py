@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -7,7 +9,8 @@ import pytest
 import geo_polygonize
 
 
-FIXTURE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "cfb" / "cases"
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIR = ROOT / "fixtures" / "cfb" / "cases"
 
 
 def _flatten_fixture(fixture):
@@ -53,6 +56,11 @@ def _run_fixture(path):
     assert len(result["dangles"]) == expected["dangleCount"]
     assert len(result.get("cut_edges", [])) == expected["cutEdgeCount"]
     assert len(result["invalid_rings"]) == expected["invalidRingCount"]
+    if "ownedHoleCount" in expected:
+        assert sum(len(p.holes) for p in result["polygons"]) == expected["ownedHoleCount"]
+    if "unassignedHoleCount" in expected:
+        actual = result["diagnostics"]["unassigned_hole_count"]
+        assert actual == expected["unassignedHoleCount"]
 
     def ring_area(coords):
         ring = np.asarray(coords)
@@ -85,3 +93,8 @@ def test_cfb_fixture(path):
             _run_fixture(path)
     else:
         _run_fixture(path)
+
+
+def test_generated_fixtures_are_up_to_date():
+    script = ROOT / "scripts" / "generate_synthetic_fixtures.py"
+    subprocess.run([sys.executable, script, "--check"], check=True)

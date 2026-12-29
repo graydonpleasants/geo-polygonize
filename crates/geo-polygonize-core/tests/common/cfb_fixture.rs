@@ -35,6 +35,8 @@ pub struct CfbExpected {
     pub dangle_count: usize,
     pub cut_edge_count: usize,
     pub invalid_ring_count: usize,
+    pub owned_hole_count: Option<usize>,
+    pub unassigned_hole_count: Option<usize>,
     #[serde(default)]
     pub z_conflict_node_count: usize,
     #[serde(default)]
@@ -128,6 +130,18 @@ pub fn run_cfb_fixture(fixture: &CfbFixture) {
             "{} diagnostic invalid-ring count",
             fixture.case_id
         );
+        if let Some(expected) = fixture.expected.owned_hole_count {
+            let owned: usize = result.polygons.iter().map(|p| p.interiors.len()).sum();
+            assert_eq!(owned, expected, "{} owned-hole count", fixture.case_id);
+        }
+        if let Some(expected) = fixture.expected.unassigned_hole_count {
+            assert_eq!(
+                result.diagnostics.as_ref().unwrap().unassigned_hole_count,
+                expected,
+                "{} unassigned-hole count",
+                fixture.case_id
+            );
+        }
         assert_eq!(
             result
                 .diagnostics

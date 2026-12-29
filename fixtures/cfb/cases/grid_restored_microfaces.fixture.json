@@ -1,0 +1,25 @@
+{
+  "caseId": "grid_restored_microfaces",
+  "description": "Three lines cross each other just before their ends, all within the pre-snap tolerance.",
+  "optionsProfile": "cfb_robust_v1",
+  "stride": 2,
+  "expectedStatus": "pass",
+  "reason": "Whole-line pre-snap closes one small triangle, the same as Shapely 2.1.2 / GEOS 3.13.1. The area is exact only because source coordinates are restored after the 0.1 topology grid. The Grid snap strategy closes two triangles; a Rust test covers that. See docs/pre-snap-endpoint-fixture.md.",
+  "blockingForCfb": true,
+  "lines": [
+    {"id": 10, "family": "edge_of_pavement", "coords": [[-3, 14], [0.11, -0.21]]},
+    {"id": 20, "family": "edge_of_pavement", "coords": [[4, -11], [0.21, 0.07]]},
+    {"id": 30, "family": "edge_of_pavement", "coords": [[12, 3], [0.19, -0.1]]}
+  ],
+  "expected": {
+    "polygonCount": 1,
+    "totalArea": 0.005910742235887533,
+    "areaTolerance": 1e-10,
+    "dangleCount": 4,
+    "cutEdgeCount": 0,
+    "invalidRingCount": 0,
+    "ownedHoleCount": 0,
+    "unassignedHoleCount": 1,
+    "boundaryLineIds": [10, 20, 30]
+  }
+}
