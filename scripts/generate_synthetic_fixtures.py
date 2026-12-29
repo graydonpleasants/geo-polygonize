@@ -1,11 +1,11 @@
-"""Generate the large synthetic CFB fixtures.
+"""Generate the large synthetic fixtures.
 
 The geometry is invented: rounded blocks, lots and a curved corridor are laid
 out from the constants and seeds below, then drafting defects (joint gaps,
 overshoots, stubs) are added with a seeded random generator.
 
-    python scripts/generate_cfb_fixtures.py            # rewrite `lines`
-    python scripts/generate_cfb_fixtures.py --check    # fail if out of date
+    python scripts/generate_synthetic_fixtures.py            # rewrite `lines`
+    python scripts/generate_synthetic_fixtures.py --check    # fail if out of date
 
 Only `lines` is generated. The reviewed `expected` block and all other metadata
 in each fixture are preserved, so an intended behaviour change is reviewed by

@@ -1,6 +1,6 @@
 {
   "caseId": "synthetic_blocks",
-  "description": "Generated: 96 rotated blocks inside one long curved boundary, with joint gaps, overshoots, stubs, islands and bridges. See scripts/generate_cfb_fixtures.py.",
+  "description": "Generated: 96 rotated blocks inside one long curved boundary, with joint gaps, overshoots, stubs, islands and bridges. See scripts/generate_synthetic_fixtures.py.",
   "optionsProfile": "cfb_robust_v1",
   "stride": 2,
   "expectedStatus": "pass",

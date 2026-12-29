@@ -1,6 +1,6 @@
 {
   "caseId": "synthetic_corridor",
-  "description": "Generated: a long curved corridor band with lots along one side, with a gap at every corridor joint. See scripts/generate_cfb_fixtures.py.",
+  "description": "Generated: a long curved corridor band with lots along one side, with a gap at every corridor joint. See scripts/generate_synthetic_fixtures.py.",
   "optionsProfile": "cfb_robust_v1",
   "stride": 2,
   "expectedStatus": "pass",

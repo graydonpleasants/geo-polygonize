@@ -28,12 +28,12 @@ counts, areas, simple triangular structure and exact boundary source IDs.
 
 ## Large generated cases
 
-`scripts/generate_cfb_fixtures.py` lays out `synthetic_blocks` and
+`scripts/generate_synthetic_fixtures.py` lays out `synthetic_blocks` and
 `synthetic_corridor` from constants and fixed seeds. It writes only `lines`; the
 `expected` block is reviewed and edited by hand. After changing the generator:
 
 ```sh
-python scripts/generate_cfb_fixtures.py
+python scripts/generate_synthetic_fixtures.py
 cargo test --locked -p geo-polygonize-core --test cfb_fixtures
 python -m pytest tests/test_cfb_fixtures.py
 ```

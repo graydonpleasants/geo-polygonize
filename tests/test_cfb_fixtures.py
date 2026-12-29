@@ -96,5 +96,5 @@ def test_cfb_fixture(path):
 
 
 def test_generated_fixtures_are_up_to_date():
-    script = ROOT / "scripts" / "generate_cfb_fixtures.py"
+    script = ROOT / "scripts" / "generate_synthetic_fixtures.py"
     subprocess.run([sys.executable, script, "--check"], check=True)
