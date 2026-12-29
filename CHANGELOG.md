@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.0](https://github.com/graydonpleasants/geo-polygonize/compare/geo-polygonize-v1.3.0...geo-polygonize-v1.4.0) (2026-12-29)
 
+### Changed results
+
+- `GeosCompat` pre-snap now snaps whole source lines like Shapely/GEOS `snap(line, unary_union(lines), tolerance)`, with an exclusive tolerance ([#1579](https://github.com/graydonpleasants/geo-polygonize/pull/1579)). `GeosCompat` and `cfb_robust_v1` results can change in geometry, face count and provenance. `Grid` is unchanged. See [pre-snap](docs/guide/noding-guarantees.md#pre-snap-and-execution-controls).
+- Record the library version alongside the options/profile ID when comparing stored outputs.
 
 ### Bug Fixes
 
