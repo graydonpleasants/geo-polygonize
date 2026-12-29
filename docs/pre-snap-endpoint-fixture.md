@@ -93,28 +93,27 @@ coincident lines share an edge.
 
 | Metric | Per-segment (1.3.0) | Whole-line |
 | --- | ---: | ---: |
-| Polygons | 1,256 | 1,258 |
-| Summed polygon area | 8,797,796.791472947 | 8,797,798.458213639 |
-| Dangles | 2,569 | 2,623 |
+| Polygons | 1,256 | 1,257 |
+| Summed polygon area | 8,797,796.791472947 | 8,797,786.123279827 |
+| Dangles | 2,569 | 2,637 |
 | Cuts | 49 | 46 |
 | Invalid rings | 0 | 0 |
 
-Of the polygons, 1,225 are identical, 31 are gone and 33 are new. Six identical
-polygons gain or lose a boundary source ID. All 1,258 are valid and none overlap.
+Of the polygons, 1,226 match, 30 are gone and 31 are new. Six matching polygons gain
+or lose a boundary source ID. All 1,257 are valid and none overlap.
 
 Shapely 2.1.2 / GEOS 3.13.1 returns 1,261 faces for the same lines and tolerance.
-Faces are matched by area (4 decimals) and centroid (3 decimals):
+Faces, here and above, are matched by area (4 decimals) and centroid (3 decimals):
 
 | Native configuration | Per-segment (1.3.0) | Whole-line |
 | --- | ---: | ---: |
-| Floating precision | 1,194 | 1,251 |
-| `cfb_robust_v1` (0.1 grid) | 1,033 | 1,045 |
+| Floating precision | 1,194 | 1,261 |
+| `cfb_robust_v1` (0.1 grid) | 1,033 | 1,046 |
 
-The fixed grid, which Shapely's recipe does not have, accounts for most of the
-profile's remaining difference. The ten faces that differ in floating precision come
-from 20 of the 3,774 source lines, which GEOS snaps differently. On this input GEOS's
-union drops crossings that lie within about 1e-7 of a vertex, although it keeps them
-when the two lines are unioned alone. The reference vertices here keep them.
+In floating precision every face matches and there are no extra ones. The fixed grid,
+which Shapely's recipe does not have, accounts for the profile's remaining difference.
+On this input plain floating noding is inexact, so both libraries merge reference
+vertices that are within about 1e-7 of each other.
 
 The two source groups above were rechecked against GEOS. Lines `207, 2803` close no
 face in either library. Lines `2262, 3038, 3057` give the same two microfaces in both
